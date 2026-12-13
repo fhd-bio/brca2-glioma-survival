@@ -1,0 +1,18 @@
+Characteristic,TCGA,CGGA
+Patients,652,552
+"Age, years, median (IQR)",46 (34-59),44 (36-55)
+Male sex,375 (58%),324 (59%)
+"  Oligodendroglioma, IDH-mut 1p/19q-codel",164 (25%),115 (21%)
+"  Astrocytoma, IDH-mut",255 (39%),166 (30%)
+"  Glioblastoma, IDH-wt",208 (32%),177 (32%)
+"  IDH-wt diffuse glioma, NEC",25 (4%),94 (17%)
+CNS WHO grade 2,197 (30%),192 (35%)
+CNS WHO grade 3,178 (27%),155 (28%)
+CNS WHO grade 4,230 (35%),205 (37%)
+CNS WHO grade unknown,47 (7%),0 (0%)
+MGMT promoter methylated,466 (71%),250 (45%)
+MGMT promoter unmethylated,156 (24%),224 (41%)
+MGMT status unknown,30 (5%),78 (14%)
+Deaths,241 (37%),327 (59%)
+"Median follow-up, months (reverse KM)",28.9,89.4
+"Median overall survival, months",50.5,45.8
