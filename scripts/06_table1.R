@@ -1,12 +1,14 @@
 ## 06_table1.R
-## Cohort characteristics (Table 1) for the analysed patients of both cohorts.
+## Cohort characteristics (Table 1) for the analysed patients of every cohort.
 ## Usage: Rscript 06_table1.R <results_dir>
 suppressPackageStartupMessages({ library(survival); library(data.table) })
 res <- commandArgs(trailingOnly = TRUE)[1]
 types <- c("Oligodendroglioma, IDH-mut 1p/19q-codel", "Astrocytoma, IDH-mut", "Glioblastoma, IDH-wt", "IDH-wt diffuse glioma, NEC")
 npct <- function(x, n) sprintf("%d (%.0f%%)", x, 100 * x / n)
+cohort_labels <- c("TCGA", "CGGA", "GSE16011")   # discovery, then validation cohorts; a cohort is used when its table exists
+cohorts <- cohort_labels[file.exists(file.path(res, paste0(tolower(cohort_labels), "_analysis_table.tsv")))]
 rows <- list()
-for (lab in c("TCGA", "CGGA")) {
+for (lab in cohorts) {
   d <- fread(file.path(res, paste0(tolower(lab), "_analysis_table.tsv")), na.strings = c("", "NA"))
   d <- d[!is.na(os_months) & os_months > 0 & !is.na(os_event) & !is.na(age) & !is.na(cns5) & !is.na(prolif)]
   n <- nrow(d)
@@ -34,6 +36,7 @@ for (lab in c("TCGA", "CGGA")) {
   )
   rows[[lab]] <- r
 }
-t1 <- data.table(Characteristic = names(rows$TCGA), TCGA = unname(rows$TCGA), CGGA = unname(rows$CGGA[names(rows$TCGA)]))
+t1 <- data.table(Characteristic = names(rows[[1]]))
+for (lab in cohorts) t1[, (lab) := unname(rows[[lab]][Characteristic])]
 fwrite(t1, file.path(res, "table1_cohort_characteristics.csv"))
 print(t1)

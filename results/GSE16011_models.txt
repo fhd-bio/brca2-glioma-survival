@@ -1,0 +1,94 @@
+==== Cohort: GSE16011 ====
+Patients: 203  Deaths: 182 
+
+Oligodendroglioma, IDH-mut 1p/19q-codel                    Astrocytoma, IDH-mut 
+                                     25                                      49 
+                   Glioblastoma, IDH-wt              IDH-wt diffuse glioma, NEC 
+                                     89                                      40 
+
+BRCA2 (log2) by CNS5 type:
+                                     cns5 brca2.mean brca2.sd brca2.n
+1 Oligodendroglioma, IDH-mut 1p/19q-codel       4.53     0.41   25.00
+2                    Astrocytoma, IDH-mut       4.53     0.63   49.00
+3                    Glioblastoma, IDH-wt       4.60     0.30   89.00
+4              IDH-wt diffuse glioma, NEC       4.52     0.45   40.00
+
+Spearman BRCA2 vs proliferation score: 0.78  vs MKI67: 0.77 
+
+Complete cases for adjusted models: 203  deaths: 182 
+
+[1] Unadjusted BRCA2 (per SD):             HR 1.11 (95% CI 0.97-1.27), p = 0.127 
+[2] Adjusted for age + CNS5 type:           HR 1.10 (95% CI 0.95-1.28), p = 0.215 
+[3] + proliferation score:                  HR 0.95 (95% CI 0.74-1.22), p = 0.694 
+    LR test, BRCA2 added to age+CNS5:       p = 0.229 
+    LR test, BRCA2 added to age+CNS5+prolif: p = 0.692 
+
+Full model [2]:
+                               exp(coef) lower .95 upper .95
+age10                           1.526310 1.3474661  1.728891
+cns5Astrocytoma, IDH-mut        2.737776 1.6016852  4.679705
+cns5Glioblastoma, IDH-wt        4.721102 2.8072918  7.939611
+cns5IDH-wt diffuse glioma, NEC  1.847091 1.0469963  3.258605
+brca2_sd                        1.100255 0.9460087  1.279651
+
+Full model [3]:
+                               exp(coef) lower .95 upper .95
+age10                           1.511766 1.3351023  1.711805
+cns5Astrocytoma, IDH-mut        2.747945 1.6078129  4.696567
+cns5Glioblastoma, IDH-wt        4.371937 2.5774433  7.415812
+cns5IDH-wt diffuse glioma, NEC  1.881548 1.0651121  3.323802
+prolif_sd                       1.190812 0.9462232  1.498625
+brca2_sd                        0.950695 0.7388022  1.223360
+
+Harrell C-index (apparent):
+  m0  C = 0.729 (SE 0.020)
+  m1  C = 0.733 (SE 0.019)
+  m3  C = 0.737 (SE 0.019)
+  m2  C = 0.738 (SE 0.019)
+  m0 = age+CNS5; m1 = +BRCA2; m3 = age+CNS5+prolif; m2 = +prolif+BRCA2
+
+Proportional hazards check (model [2]):
+          chisq df       p
+age10     0.323  1 0.56997
+cns5     16.837  3 0.00076
+brca2_sd  1.208  1 0.27175
+GLOBAL   20.466  5 0.00102
+
+Stratified by CNS5 type instead of adjusting (handles non-proportional hazards of type):
+  age + strata(type):           HR 1.13 (95% CI 0.97-1.31), p = 0.115 
+  age + strata(type) + prolif:  HR 0.99 (95% CI 0.78-1.26), p = 0.947 
+
+Non-linearity check (penalised spline vs linear):
+Analysis of Deviance Table
+ Cox model: response is  Surv(os_months, os_event)
+ Model 1: ~ age10 + cns5 + brca2_sd
+ Model 2: ~ age10 + cns5 + pspline(brca2_sd, df = 3)
+   loglik  Chisq     Df Pr(>|Chi|)  
+1 -751.25                           
+2 -748.19 6.1199 2.0298    0.04827 *
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+==== Within each CNS5 type (age-adjusted; + proliferation) ====
+Oligodendroglioma, IDH-mut 1p/19q-codel  n=25 deaths=21 | age-adj HR 1.36 (95% CI 0.88-2.11), p = 0.164 | +prolif HR 0.92 (95% CI 0.43-1.97), p = 0.827
+Astrocytoma, IDH-mut                     n=49 deaths=43 | age-adj HR 1.23 (95% CI 1.01-1.51), p = 0.04 | +prolif HR 1.00 (95% CI 0.72-1.39), p = 0.995
+Glioblastoma, IDH-wt                     n=89 deaths=87 | age-adj HR 0.97 (95% CI 0.71-1.32), p = 0.86 | +prolif HR 1.15 (95% CI 0.73-1.81), p = 0.541
+IDH-wt diffuse glioma, NEC               n=40 deaths=31 | age-adj HR 0.99 (95% CI 0.70-1.41), p = 0.977 | +prolif HR 0.55 (95% CI 0.30-1.02), p = 0.0575
+Interaction BRCA2 x CNS5 type (LR test): p = 0.204 
+
+==== IDH-mutant astrocytoma: fuller adjustment ====
+n = 49  deaths = 43  grade: 2=5 3=14 4=30 
+  age + CNS WHO grade:                 HR 1.29 (95% CI 1.03-1.62), p = 0.0271 
+  age + CNS WHO grade + proliferation: HR 1.10 (95% CI 0.77-1.59), p = 0.591 
+  grade 2-3 only (age + grade + prolif): HR 0.38 (95% CI 0.19-0.79), p = 0.00949  n = 19 deaths = 18 
+               chisq df      p
+age10          9.655  1 0.0019
+factor(grade)  7.181  2 0.0276
+prolif_sd      0.451  1 0.5017
+brca2_sd       0.181  1 0.6708
+GLOBAL        14.810  5 0.0112
+
+Sensitivity: + CNS WHO grade: HR 1.07 (95% CI 0.90-1.26), p = 0.435  (n = 203 )
+Sensitivity: MKI67 instead of score: HR 1.11 (95% CI 0.88-1.40), p = 0.389 
+
+Bootstrap optimism-corrected C (200 resamples): age+CNS5 = 0.722; + BRCA2 = 0.725; gain = 0.003

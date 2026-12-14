@@ -1,9 +1,11 @@
 ## 04_figures_tables.R
-## Figures and the main results table for both cohorts.
-## Usage: Rscript 04_figures_tables.R <results_dir>   (expects TCGA_analysis_set.tsv and CGGA_analysis_set.tsv from 03_models.R)
+## Figures and the main results table for all cohorts, with random-effects pooled estimates.
+## Usage: Rscript 04_figures_tables.R <results_dir>   (expects <COHORT>_analysis_set.tsv files from 03_models.R)
 suppressPackageStartupMessages({ library(survival); library(ggplot2); library(data.table) })
 res <- commandArgs(trailingOnly = TRUE)[1]
-pal <- c(TCGA = "#257de0", CGGA = "#f47230")              # reference categorical slots 1-2
+cohort_labels <- c("TCGA", "CGGA", "GSE16011")   # discovery, then validation cohorts; a cohort is used when its table exists
+cohorts <- cohort_labels[file.exists(file.path(res, paste0(cohort_labels, "_analysis_set.tsv")))]
+pal <- c(TCGA = "#257de0", CGGA = "#f47230", GSE16011 = "#00b894")   # reference categorical slots 1-3
 ink <- "#191919"; ink2 <- "#666666"; grid <- "#e6e6e6"
 theme_pub <- theme_minimal(base_size = 10) +
   theme(panel.grid.minor = element_blank(), panel.grid.major = element_line(colour = grid, linewidth = 0.3),
@@ -17,8 +19,9 @@ load_set <- function(lab) {
   d <- fread(file.path(res, paste0(lab, "_analysis_set.tsv")), na.strings = c("", "NA"))
   d[, cohort_name := lab]; d[, cns5 := factor(cns5, levels = types)]; d[, type_short := factor(short[as.integer(cns5)], levels = short)]; d
 }
-all <- rbind(load_set("TCGA"), load_set("CGGA"), fill = TRUE)
-all[, cohort_name := factor(cohort_name, levels = c("TCGA", "CGGA"))]
+all <- rbindlist(lapply(cohorts, load_set), fill = TRUE)
+all[, cohort_name := factor(cohort_name, levels = cohorts)]
+nc <- length(cohorts)
 
 ## ---------- Table: hazard ratios per SD of BRCA2 ----------
 fit_hr <- function(d, rhs, lab, model) {
@@ -29,7 +32,7 @@ fit_hr <- function(d, rhs, lab, model) {
              hr = s$conf.int[i, 1], lo = s$conf.int[i, 3], hi = s$conf.int[i, 4], p = s$coefficients[i, "Pr(>|z|)"])
 }
 rows <- list()
-for (lab in c("TCGA", "CGGA")) {
+for (lab in cohorts) {
   d <- all[cohort_name == lab]
   rows[[length(rows) + 1]] <- fit_hr(d, "brca2_sd", lab, "All gliomas: unadjusted")
   rows[[length(rows) + 1]] <- fit_hr(d, "age10 + cns5 + brca2_sd", lab, "All gliomas: + age, CNS5 type")
@@ -43,6 +46,20 @@ for (lab in c("TCGA", "CGGA")) {
   rows[[length(rows) + 1]] <- fit_hr(a, "age10 + factor(grade) + prolif_sd + brca2_sd", lab, "Astrocytoma, IDH-mut: + age, grade, proliferation")
 }
 tab <- rbindlist(rows)
+## DerSimonian-Laird random-effects pooling of the per-cohort log hazard ratios
+pool <- function(hr, lo, hi) {
+  y <- log(hr); se <- (log(hi) - log(lo)) / (2 * qnorm(0.975)); w <- 1 / se^2; k <- length(y)
+  fe <- sum(w * y) / sum(w); Q <- sum(w * (y - fe)^2)
+  tau2 <- if (k > 1) max(0, (Q - (k - 1)) / (sum(w) - sum(w^2) / sum(w))) else 0
+  ws <- 1 / (se^2 + tau2); m <- sum(ws * y) / sum(ws); sm <- sqrt(1 / sum(ws))
+  list(hr = exp(m), lo = exp(m - qnorm(0.975) * sm), hi = exp(m + qnorm(0.975) * sm), p = 2 * pnorm(-abs(m / sm)),
+       I2 = if (k > 1 && Q > 0) max(0, (Q - (k - 1)) / Q) else 0)
+}
+if (nc > 1) {
+  pooled <- tab[, c(list(n = sum(n), deaths = sum(deaths)), pool(hr, lo, hi)), by = model][, cohort := "Pooled"]
+  fwrite(pooled, file.path(res, "table_brca2_pooled.csv"))
+  cat("\nRandom-effects pooled HR per SD of BRCA2:\n"); print(pooled[, .(model, deaths, hr = round(hr, 2), lo = round(lo, 2), hi = round(hi, 2), p = signif(p, 2), I2 = round(I2, 2))])
+}
 tab[, `HR per SD (95% CI)` := sprintf("%.2f (%.2f-%.2f)", hr, lo, hi)][, p_fmt := ifelse(p < 0.001, formatC(p, format = "e", digits = 1), sprintf("%.3f", p))]
 fwrite(tab, file.path(res, "table_brca2_hazard_ratios.csv"))
 print(tab[, .(cohort, model, n, deaths, `HR per SD (95% CI)`, p = p_fmt)])
@@ -53,7 +70,7 @@ f1 <- ggplot(all, aes(type_short, brca2)) +
   geom_jitter(aes(colour = cohort_name), width = 0.15, size = 0.7, alpha = 0.45, show.legend = FALSE) +
   facet_wrap(~ cohort_name, scales = "free_y") + scale_colour_manual(values = pal) +
   labs(x = NULL, y = "BRCA2 expression, log2") + theme_pub
-ggsave(file.path(res, "fig1_brca2_by_cns5_type.png"), f1, width = 8, height = 3.8, dpi = 300, bg = "white")
+ggsave(file.path(res, "fig1_brca2_by_cns5_type.png"), f1, width = 4 * nc, height = 3.8, dpi = 300, bg = "white")
 
 ## ---------- Figure 2: BRCA2 vs proliferation ----------
 rho <- all[, .(r = cor(brca2, prolif, method = "spearman")), by = cohort_name]
@@ -64,25 +81,27 @@ f2 <- ggplot(all, aes(prolif, brca2)) + geom_point(aes(colour = cohort_name), si
   facet_wrap(~ cohort_name, scales = "free") + scale_colour_manual(values = pal) +
   labs(x = "Proliferation score (mean z-score of 11 cell-cycle genes)", y = "BRCA2 expression, log2",
        title = NULL) + theme_pub
-ggsave(file.path(res, "fig2_brca2_vs_proliferation.png"), f2, width = 7, height = 3.6, dpi = 300, bg = "white")
+ggsave(file.path(res, "fig2_brca2_vs_proliferation.png"), f2, width = 3.5 * nc, height = 3.6, dpi = 300, bg = "white")
 
 ## ---------- Figure 3: forest plot ----------
 fp <- copy(tab)
+if (nc > 1) fp <- rbind(fp, pooled[, .(cohort, model, hr, lo, hi)], fill = TRUE)
 fp[, group := sub(":.*", "", model)][, adj := sub(".*: ", "", model)]
 fp[, row := factor(paste(group, adj, sep = " | "), levels = rev(unique(paste(group, adj, sep = " | "))))]
-fp[, cohort := factor(cohort, levels = c("CGGA", "TCGA"))]
-f3 <- ggplot(fp, aes(hr, row, colour = cohort)) +
+fp[, cohort := factor(cohort, levels = rev(c(cohorts, if (nc > 1) "Pooled")))]
+f3 <- ggplot(fp, aes(hr, row, colour = cohort, group = cohort)) +
   geom_vline(xintercept = 1, colour = ink2, linewidth = 0.4) +
   geom_errorbarh(aes(xmin = lo, xmax = hi), height = 0, linewidth = 0.6, position = position_dodge(width = 0.6)) +
-  geom_point(size = 2.2, position = position_dodge(width = 0.6)) +
-  scale_x_log10(breaks = c(0.25, 0.5, 1, 2, 4, 8)) + scale_colour_manual(values = pal, breaks = c("TCGA", "CGGA")) +
+  geom_point(aes(shape = cohort), size = 2.4, position = position_dodge(width = 0.6), show.legend = FALSE) +
+  scale_shape_manual(values = c(setNames(rep(16, nc), cohorts), Pooled = 18)) +
+  scale_x_log10(breaks = c(0.25, 0.5, 1, 2, 4, 8)) + scale_colour_manual(values = c(pal, Pooled = ink), breaks = c(cohorts, if (nc > 1) "Pooled")) +
   labs(x = "Hazard ratio for death per 1 SD higher BRCA2 (log scale)", y = NULL,
        title = NULL) + theme_pub
-ggsave(file.path(res, "fig3_forest_plot.png"), f3, width = 8.5, height = 6, dpi = 300, bg = "white")
+ggsave(file.path(res, "fig3_forest_plot.png"), f3, width = 8.5, height = 4 + 1.2 * nc, dpi = 300, bg = "white")
 
 ## ---------- Figure 4: Kaplan-Meier by median BRCA2 within type ----------
 km <- list()
-for (lab in c("TCGA", "CGGA")) for (t in c("All", types[1:3])) {
+for (lab in cohorts) for (t in c("All", types[1:3])) {
   d <- if (t == "All") all[cohort_name == lab] else all[cohort_name == lab & cns5 == t]
   d[, grp := ifelse(brca2 > median(brca2), "High BRCA2", "Low BRCA2")]
   sf <- survfit(Surv(os_months, os_event) ~ grp, data = d)
@@ -94,7 +113,7 @@ for (lab in c("TCGA", "CGGA")) for (t in c("All", types[1:3])) {
            p = ifelse(pv < 0.0001, "log-rank p < 0.0001", ifelse(pv < 0.001, sprintf("log-rank p = %.4f", pv), sprintf("log-rank p = %.2f", pv))))]
   km[[length(km) + 1]] <- s
 }
-km <- rbindlist(km); km[, panel := factor(panel, levels = c("All diffuse gliomas", short[1:3]))]; km[, cohort := factor(cohort, levels = c("TCGA", "CGGA"))]
+km <- rbindlist(km); km[, panel := factor(panel, levels = c("All diffuse gliomas", short[1:3]))]; km[, cohort := factor(cohort, levels = cohorts)]
 lbl <- unique(km[, .(cohort, panel, p)])
 # p-value label: top-right, except oligodendroglioma (curves stay high) where it goes bottom-left
 lbl[, top := !grepl("Oligo", panel)][, `:=`(lx = ifelse(top, Inf, -Inf), ly = ifelse(top, Inf, -Inf), hj = ifelse(top, 1.03, -0.03), vj = ifelse(top, 1.2, -0.3))]
@@ -104,5 +123,5 @@ f4 <- ggplot(km, aes(time, surv, colour = grp)) + geom_step(linewidth = 0.6) +
   scale_colour_manual(values = c("Low BRCA2" = "#257de0", "High BRCA2" = "#f47230"), breaks = c("Low BRCA2", "High BRCA2")) +
   scale_y_continuous(labels = scales::percent) +
   labs(x = "Months from diagnosis", y = "Overall survival") + theme_pub
-ggsave(file.path(res, "fig4_km_by_type.png"), f4, width = 10, height = 5.2, dpi = 300, bg = "white")
+ggsave(file.path(res, "fig4_km_by_type.png"), f4, width = 10, height = 2.6 * nc, dpi = 300, bg = "white")
 cat("Figures written to", res, "\n")

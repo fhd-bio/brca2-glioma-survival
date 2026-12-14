@@ -103,7 +103,7 @@ cat("Sensitivity: MKI67 instead of score:", hr(coxph(f("age10 + cns5 + mki67_sd 
 ## bootstrap optimism-corrected C-index (single cohort only)
 if (strat == "") {
   set.seed(2026)
-  dd <- datadist(cc); options(datadist = "dd")
+  dd <- datadist(cc[, c("age10", "cns5", "brca2_sd")]); options(datadist = "dd")
   fit0 <- cph(Surv(os_months, os_event) ~ age10 + cns5, data = cc, x = TRUE, y = TRUE, surv = TRUE)
   fit1 <- cph(Surv(os_months, os_event) ~ age10 + cns5 + brca2_sd, data = cc, x = TRUE, y = TRUE, surv = TRUE)
   v0 <- validate(fit0, B = 200); v1 <- validate(fit1, B = 200)

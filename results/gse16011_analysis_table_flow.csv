@@ -1,0 +1,13 @@
+step,n
+samples,284
+non_tumour,8
+pilocytic,8
+diffuse_glioma,268
+under18_or_no_age,2
+adults,266
+no_idh,52
+idh_but_unassignable,6
+cns5_assigned,208
+no_survival,5
+analysed,203
+deaths,182
